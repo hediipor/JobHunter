@@ -8,7 +8,8 @@ from PyInstaller.utils.hooks import collect_all
 
 ROOT = SPECPATH
 
-datas = [(os.path.join(ROOT, "frontend", "out"), "frontend_out")]
+datas = [(os.path.join(ROOT, "frontend", "out"), "frontend_out"),
+         (os.path.join(ROOT, "backend", "fonts"), "fonts")]
 binaries = []
 hiddenimports = []
 for pkg in ("apscheduler", "reportlab", "bs4"):

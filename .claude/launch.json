@@ -2,6 +2,12 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "backend-linux",
+      "runtimeExecutable": ".venv/bin/python",
+      "runtimeArgs": ["-m", "uvicorn", "main:app", "--port", "8000", "--app-dir", "backend"],
+      "port": 8000
+    },
+    {
       "name": "backend",
       "runtimeExecutable": "D:\\jobhunter\\.venv\\Scripts\\python.exe",
       "runtimeArgs": ["-m", "uvicorn", "main:app", "--port", "8000", "--app-dir", "backend", "--reload", "--reload-dir", "backend"],
@@ -10,7 +16,7 @@
     {
       "name": "frontend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--prefix", "D:\\jobhunter\\frontend"],
+      "runtimeArgs": ["run", "dev", "--prefix", "frontend"],
       "port": 3000
     }
   ]

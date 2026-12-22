@@ -70,6 +70,8 @@ def test_create_tables_backfills_content_key(monkeypatch):
     eng = create_engine("sqlite://", poolclass=StaticPool)
     with eng.begin() as c:  # a pre-Phase-4 jobs table
         c.execute(text("CREATE TABLE jobs (id INTEGER PRIMARY KEY, title VARCHAR, company VARCHAR,"
+                       " description TEXT, source VARCHAR, job_type VARCHAR, date_posted VARCHAR, salary VARCHAR,"
+                       " match_score FLOAT, match_reasons TEXT, status VARCHAR, is_applied BOOLEAN,"
                        " location VARCHAR, url VARCHAR UNIQUE, created_at DATETIME)"))
         c.execute(text("INSERT INTO jobs (title, company, location, url) VALUES ('Dev', 'Acme', 'Spain', 'u')"))
     monkeypatch.setattr(database, "engine", eng)
@@ -127,6 +129,8 @@ def test_create_tables_recomputes_old_keys(monkeypatch):
     eng = create_engine("sqlite://", poolclass=StaticPool)
     with eng.begin() as c:
         c.execute(text("CREATE TABLE jobs (id INTEGER PRIMARY KEY, title VARCHAR, company VARCHAR,"
+                       " description TEXT, source VARCHAR, job_type VARCHAR, date_posted VARCHAR, salary VARCHAR,"
+                       " match_score FLOAT, match_reasons TEXT, status VARCHAR, is_applied BOOLEAN,"
                        " location VARCHAR, url VARCHAR UNIQUE, created_at DATETIME,"
                        " content_key VARCHAR, also_seen TEXT DEFAULT '[]')"))
         c.execute(text("INSERT INTO jobs (title, company, location, url, content_key)"

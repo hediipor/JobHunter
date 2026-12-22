@@ -42,8 +42,9 @@ export default function ApplicationsPage() {
     mutationFn: (id: number) => api.delete(`/applications/${id}`),
     onSuccess: () => {
       toast.success("Application removed");
-      qc.invalidateQueries({ queryKey: ["applications"] });
-      qc.invalidateQueries({ queryKey: ["stats"] });
+      for (const key of ["applications", "stats", "jobs", "job", "top-jobs"]) {
+        qc.invalidateQueries({ queryKey: [key] });
+      }
     },
   });
 

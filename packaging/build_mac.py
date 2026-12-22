@@ -20,7 +20,7 @@ def stage() -> None:
         shutil.rmtree(OUT)
     # backend: every module except the test suite
     py = shutil.ignore_patterns("__pycache__", "test_*.py", "conftest.py", "*.pyc")
-    for sub in ("routes", "sources"):
+    for sub in ("routes", "sources", "fonts"):
         shutil.copytree(ROOT / "backend" / sub, APP / "backend" / sub, ignore=py)
     (APP / "backend").mkdir(parents=True, exist_ok=True)
     for f in sorted((ROOT / "backend").glob("*.py")):

@@ -61,7 +61,7 @@ def send_application(
         (cv_path, f"CV_{who}.pdf"),
         (cover_letter_path, f"Cover_Letter_{who}.pdf"),
     ]:
-        if path and Path(path).exists():
+        if path:  # a missing file raises: never send an application without its documents
             with open(path, "rb") as f:
                 part = MIMEBase("application", "octet-stream")
                 part.set_payload(f.read())

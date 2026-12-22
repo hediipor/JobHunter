@@ -46,7 +46,7 @@ async def scrape_keejob(term: str) -> List[Dict]:
         title_link = card.select_one("h2 a[href*='/offres-emploi/']")
         if not title_link:
             continue
-        href = title_link["href"]
+        href = title_link["href"].split("?")[0]  # "?source=search" would make a known job look new
         title = title_link.get_text(strip=True)
 
         company_el = card.select_one("h2 + p")

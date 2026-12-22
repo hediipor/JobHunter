@@ -75,7 +75,9 @@ def update_response_status(app_id: int, body: StatusUpdate, db: Session = Depend
     # Sync job status
     j = db.query(Job).filter(Job.id == a.job_id).first()
     if j:
-        j.status = body.response_status
+        # "pending" is a response status, not a job status
+        j.status = body.response_status if body.response_status != "pending" else \
+            "applied" if j.is_applied else "new"
     db.commit()
     return {"ok": True}
 
@@ -85,6 +87,11 @@ def delete_application(app_id: int, db: Session = Depends(get_db)):
     a = db.query(Application).filter(Application.id == app_id).first()
     if not a:
         raise HTTPException(404, "Application not found")
+    j = db.query(Job).filter(Job.id == a.job_id).first()
+    if j:
+        j.is_applied = False
+        if j.status != "saved":
+            j.status = "new"
     db.delete(a)
     db.commit()
     return {"ok": True}

@@ -1,5 +1,6 @@
 import datetime
 import hashlib
+import json
 import re
 from pathlib import Path
 
@@ -116,6 +117,37 @@ class Application(Base):
     created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
 
 
+def _merge_keejob_duplicates(db: Session) -> None:
+    """Keejob once added "?source=search" to its links, so known jobs were stored
+    again. Strip it and fold each copy into the one the user has touched."""
+    groups: dict[str, list[Job]] = {}
+    for j in db.query(Job).filter(Job.source == "keejob"):
+        groups.setdefault((j.url or "").split("?")[0], []).append(j)
+    tracked = {i for (i,) in db.query(Application.job_id)}
+    for url, jobs in groups.items():
+        if all(j.url == url for j in jobs):
+            continue
+        keep, *extra = sorted(jobs, key=lambda j: (j.id not in tracked, not j.is_applied,
+                                                   j.status in (None, "new"), j.feedback is None, j.id))
+        if any(j.id in tracked for j in extra):
+            continue  # two application records: the user's call which one goes
+        for j in extra:
+            keep.last_seen = max(filter(None, (keep.last_seen, j.last_seen)), default=None)
+            keep.created_at = min(filter(None, (keep.created_at, j.created_at)), default=None)
+            seen = json.loads(keep.also_seen or "[]")
+            keep.also_seen = json.dumps(seen + [p for p in json.loads(j.also_seen or "[]") if p not in seen])
+            if keep.feedback is None:
+                keep.feedback, keep.feedback_reason = j.feedback, j.feedback_reason
+            if keep.ai_score is None:
+                for col in ("ai_score", "ai_verdict", "sponsorship", "dealbreakers", "ai_assessed_at",
+                            "ai_provider", "ai_model", "triage_version"):
+                    setattr(keep, col, getattr(j, col))
+            db.delete(j)
+        db.flush()  # frees the url (UNIQUE) before `keep` takes it
+        keep.url = url
+    db.commit()
+
+
 def create_tables():
     Base.metadata.create_all(bind=engine)
     # create_all skips existing tables — add columns added after first run by hand
@@ -150,6 +182,8 @@ def create_tables():
         for id_, title, company, location in todo:
             conn.exec_driver_sql("UPDATE jobs SET content_key = ? WHERE id = ?",
                                  (content_key(title, company, location), id_))
+    with Session(engine) as db:
+        _merge_keejob_duplicates(db)
 
 
 def get_db():

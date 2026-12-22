@@ -1,2 +1,4 @@
+# Store LF in git whatever the checkout uses, so Windows/Linux switches show no fake changes
+* text=auto
 # Mac launcher must keep LF endings: CRLF breaks the shebang ("bad interpreter")
 *.command text eol=lf

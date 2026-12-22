@@ -51,8 +51,18 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+class FreshStaticFiles(StaticFiles):
+    """Browsers must check for a newer copy before reusing theirs — otherwise a
+    rebuilt page or a regenerated CV keeps showing its old version."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 # Serve generated PDFs as static files
-app.mount("/files", StaticFiles(directory=str(settings.generated_dir)), name="files")
+app.mount("/files", FreshStaticFiles(directory=str(settings.generated_dir)), name="files")
 
 # Routers — under /api. Without this prefix, e.g. GET /settings/ (the API's
 # "list current settings" endpoint) sits at the exact same URL as the frontend's
@@ -81,5 +91,5 @@ def health():
 # leaves "/" a 404; use `npm run dev` on :3000 as usual for frontend work.
 _static_dir = settings.frontend_dist_dir
 if _static_dir.exists():
-    app.mount("/", StaticFiles(directory=str(_static_dir), html=True), name="static")
+    app.mount("/", FreshStaticFiles(directory=str(_static_dir), html=True), name="static")
     logger.info(f"🖥️  Serving frontend from {_static_dir}")

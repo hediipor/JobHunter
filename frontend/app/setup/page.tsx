@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/api";
 import toast from "react-hot-toast";
 import { Rocket, ChevronRight, ChevronLeft, Eye, EyeOff } from "lucide-react";
@@ -12,8 +11,19 @@ const ADVANCED_TEMPLATE = `{
   "projects": [{"name": "", "description": "", "technologies": [], "highlights": []}]
 }`;
 
-function csv(s: string): string[] {
-  return s.split(",").map(x => x.trim()).filter(Boolean);
+interface Profile {
+  name?: string; title?: string; email?: string; phone?: string; location?: string;
+  portfolio?: string; github?: string; linkedin?: string;
+  languages_spoken?: string[]; interests?: string[]; target_roles?: string[]; target_locations?: string[];
+  education?: unknown[]; experience?: unknown[]; projects?: unknown[];
+  skills?: Record<string, string[]>;
+}
+
+const text = (items?: string[]) => (items ?? []).join(", ");
+
+// An untouched field keeps its saved list, so an entry containing a comma isn't split
+function list(s: string, saved?: string[]): string[] {
+  return saved && s === text(saved) ? saved : s.split(",").map(x => x.trim()).filter(Boolean);
 }
 
 function Field({ label, hint, ...props }: { label: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
@@ -28,8 +38,25 @@ function Field({ label, hint, ...props }: { label: string; hint?: string } & Rea
   );
 }
 
+// Finish replaces the whole profile, so the form must start from the saved one —
+// and must not open at all if that couldn't be read.
 export default function SetupPage() {
-  const router = useRouter();
+  const { data, error, isPending, isFetching } = useQuery<Profile>({
+    queryKey: ["profile"], queryFn: () => api.get("/profile/"), retry: false,
+  });
+  if (isPending || (error && isFetching)) return <div className="spinner" />;
+  if (error && error.message !== "Profile not found") {
+    return (
+      <div className="empty">
+        <h3>Couldn&apos;t load your saved profile</h3>
+        <p>{error.message}. Check that the backend is running, then reload this page.</p>
+      </div>
+    );
+  }
+  return <Wizard saved={data} />;
+}
+
+function Wizard({ saved }: { saved?: Profile }) {
   const qc = useQueryClient();
   const [step, setStep] = useState(1);
 
@@ -45,26 +72,28 @@ export default function SetupPage() {
   const [gmailPassword, setGmailPassword] = useState("");
 
   // Step 3 state
-  const [name, setName] = useState("");
-  const [title, setTitle] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [location, setLocation] = useState("");
-  const [portfolio, setPortfolio] = useState("");
-  const [github, setGithub] = useState("");
-  const [linkedin, setLinkedin] = useState("");
-  const [languagesSpoken, setLanguagesSpoken] = useState("");
-  const [interests, setInterests] = useState("");
-  const [targetRoles, setTargetRoles] = useState("");
-  const [targetLocations, setTargetLocations] = useState("");
-  const [skillLangs, setSkillLangs] = useState("");
-  const [skillFrameworks, setSkillFrameworks] = useState("");
-  const [skillTools, setSkillTools] = useState("");
-  const [skillDatabases, setSkillDatabases] = useState("");
-  const [skillCerts, setSkillCerts] = useState("");
-  const [skillCoursework, setSkillCoursework] = useState("");
+  const [name, setName] = useState(saved?.name ?? "");
+  const [title, setTitle] = useState(saved?.title ?? "");
+  const [email, setEmail] = useState(saved?.email ?? "");
+  const [phone, setPhone] = useState(saved?.phone ?? "");
+  const [location, setLocation] = useState(saved?.location ?? "");
+  const [portfolio, setPortfolio] = useState(saved?.portfolio ?? "");
+  const [github, setGithub] = useState(saved?.github ?? "");
+  const [linkedin, setLinkedin] = useState(saved?.linkedin ?? "");
+  const [languagesSpoken, setLanguagesSpoken] = useState(text(saved?.languages_spoken));
+  const [interests, setInterests] = useState(text(saved?.interests));
+  const [targetRoles, setTargetRoles] = useState(text(saved?.target_roles));
+  const [targetLocations, setTargetLocations] = useState(text(saved?.target_locations));
+  const [skillLangs, setSkillLangs] = useState(text(saved?.skills?.languages));
+  const [skillFrameworks, setSkillFrameworks] = useState(text(saved?.skills?.frameworks));
+  const [skillTools, setSkillTools] = useState(text(saved?.skills?.tools));
+  const [skillDatabases, setSkillDatabases] = useState(text(saved?.skills?.databases));
+  const [skillCerts, setSkillCerts] = useState(text(saved?.skills?.certifications));
+  const [skillCoursework, setSkillCoursework] = useState(text(saved?.skills?.coursework));
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [advancedJson, setAdvancedJson] = useState(ADVANCED_TEMPLATE);
+  const [advancedJson, setAdvancedJson] = useState(() => saved
+    ? JSON.stringify({ education: saved.education ?? [], experience: saved.experience ?? [], projects: saved.projects ?? [] }, null, 2)
+    : ADVANCED_TEMPLATE);
 
   const keysMutation = useMutation({
     mutationFn: (body: object) => api.post("/setup/keys", body),
@@ -122,6 +151,7 @@ export default function SetupPage() {
     }
 
     profileMutation.mutate({
+      ...saved,
       name: name.trim(),
       title: title.trim(),
       email: email.trim(),
@@ -130,21 +160,22 @@ export default function SetupPage() {
       portfolio: portfolio.trim(),
       github: github.trim(),
       linkedin: linkedin.trim(),
-      languages_spoken: csv(languagesSpoken),
-      interests: csv(interests),
+      languages_spoken: list(languagesSpoken, saved?.languages_spoken),
+      interests: list(interests, saved?.interests),
       education: advanced.education ?? [],
       experience: advanced.experience ?? [],
       projects: advanced.projects ?? [],
       skills: {
-        languages: csv(skillLangs),
-        frameworks: csv(skillFrameworks),
-        tools: csv(skillTools),
-        databases: csv(skillDatabases),
-        certifications: csv(skillCerts),
-        coursework: csv(skillCoursework),
+        ...saved?.skills,
+        languages: list(skillLangs, saved?.skills?.languages),
+        frameworks: list(skillFrameworks, saved?.skills?.frameworks),
+        tools: list(skillTools, saved?.skills?.tools),
+        databases: list(skillDatabases, saved?.skills?.databases),
+        certifications: list(skillCerts, saved?.skills?.certifications),
+        coursework: list(skillCoursework, saved?.skills?.coursework),
       },
-      target_roles: csv(targetRoles),
-      target_locations: csv(targetLocations),
+      target_roles: list(targetRoles, saved?.target_roles),
+      target_locations: list(targetLocations, saved?.target_locations),
     });
   };
 
@@ -297,14 +328,14 @@ export default function SetupPage() {
             value={targetRoles}
             onChange={e => setTargetRoles(e.target.value)}
             placeholder="Software Engineer, Backend Developer"
-            hint="Feeds the job scanner directly — these are the titles it searches for."
+            hint={saved ? "Used by the AI fit check. The titles scans search for are in Settings." : "Also become your scans' search terms — change those later in Settings."}
           />
           <Field
             label="Target locations (comma-separated)"
             value={targetLocations}
             onChange={e => setTargetLocations(e.target.value)}
             placeholder="Remote, Germany, Canada"
-            hint="Feeds the job scanner directly — these are the locations it searches in."
+            hint={saved ? "Used by the AI fit check. The locations scans search in are in Settings." : "Also become your scans' locations — change those later in Settings."}
           />
 
           <h3 style={{ fontSize: 15, fontWeight: 700, margin: "20px 0 10px" }}>Skills</h3>

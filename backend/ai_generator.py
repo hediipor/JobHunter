@@ -218,8 +218,8 @@ Respond with ONLY a valid JSON object — no markdown, no extra text:
         return {
             "summary": f"Motivated software engineer seeking {job.get('title', 'this role')} at {job.get('company', 'your company')}.",
             "highlighted_skills": profile.get("skills", {}).get("frameworks", [])[:8],
-            "tailored_projects": [p["name"] for p in profile.get("projects", [])[:4]],
-            "key_achievements": [b for b in profile.get("experience", [{}])[0].get("bullets", [])[:4]],
+            "tailored_projects": [p.get("name", "") for p in profile.get("projects", [])[:4]],
+            "key_achievements": (profile.get("experience") or [{}])[0].get("bullets", [])[:4],
         }
 
 
@@ -230,9 +230,9 @@ async def generate_cover_letter(profile: Dict, job: Dict, cv_data: Dict) -> str:
     skills_str = ", ".join(cv_data.get("highlighted_skills", [])[:8])
     prompt = f"""Write a professional, enthusiastic cover letter for this job application.
 
-CANDIDATE: {profile['name']}
-EMAIL: {profile['email']} | PHONE: {profile['phone']}
-PORTFOLIO: {profile['portfolio']}
+CANDIDATE: {profile.get('name', '')}
+EMAIL: {profile.get('email', '')} | PHONE: {profile.get('phone', '')}
+PORTFOLIO: {profile.get('portfolio', '')}
 KEY SKILLS: {skills_str}
 PROFESSIONAL SUMMARY: {cv_data.get('summary', '')}
 
@@ -246,7 +246,7 @@ INSTRUCTIONS:
 - Reference 2-3 concrete skills or projects from the profile.
 - Professional yet warm tone. Max 300 words.
 - Start directly with "Dear Hiring Manager," — no extra headers.
-- End with: Sincerely,\\n{profile['name']}"""
+- End with: Sincerely,\\n{profile.get('name', '')}"""
 
     text, *_ = await llm.complete(prompt, tier="quality")
     return text
@@ -280,7 +280,10 @@ async def generate_email(profile: Dict, job: Dict, cover_letter: str) -> Tuple[s
     The body is a short note reusing the cover letter's opening paragraph;
     the full cover letter and CV are sent as PDF attachments.
     """
-    subject = f"Application for {job.get('title', 'Position')} — {profile['name']}"
+    subject = f"Application for {job.get('title', 'Position')} — {profile.get('name', '')}"
+
+    contact = " | ".join(filter(None, (profile.get("email"), profile.get("phone"))))
+    signature = "\n".join(filter(None, (profile.get("name"), contact, profile.get("portfolio"), profile.get("linkedin"))))
 
     hook = _cover_letter_hook(cover_letter)
     hook_block = f"\n\n{hook}" if hook else ""
@@ -292,10 +295,7 @@ Please find attached my CV and cover letter for the {job.get('title', 'position'
 I would welcome the opportunity to discuss how my skills can contribute to {job.get('company', 'your team')}.
 
 Best regards,
-{profile['name']}
-{profile['email']} | {profile['phone']}
-{profile['portfolio']}
-{profile['linkedin']}
+{signature}
 """
     return subject, body
 

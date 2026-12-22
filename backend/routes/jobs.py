@@ -5,7 +5,7 @@ import asyncio
 import datetime
 import json
 import logging
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -423,6 +423,16 @@ async def interview_feedback_route(job_id: int, body: InterviewFeedbackRequest, 
 class ApplyRequest(BaseModel):
     to_email: str
 
+
+def _generated_file(stored: Optional[str]) -> Path:
+    """A generated PDF, found by name: the stored folder may be from another
+    machine (PureWindowsPath splits both "D:\\x\\CV.pdf" and "/x/CV.pdf")."""
+    path = settings.generated_dir / PureWindowsPath(stored or "missing").name
+    if not path.is_file():
+        raise HTTPException(409, "The CV or cover letter PDF is missing — generate the documents again.")
+    return path
+
+
 @router.post("/{job_id:int}/apply")
 def apply_to_job(job_id: int, body: ApplyRequest, db: Session = Depends(get_db)):
     from email_sender import send_application
@@ -434,6 +444,9 @@ def apply_to_job(job_id: int, body: ApplyRequest, db: Session = Depends(get_db))
     app = db.query(Application).filter(Application.job_id == job_id).first()
     if not app or not app.email_body:
         raise HTTPException(400, "Generate documents first before applying.")
+    if app.email_sent:
+        raise HTTPException(409, "This application was already emailed.")
+    cv_path, cover_letter_path = _generated_file(app.cv_path), _generated_file(app.cover_letter_path)
 
     try:
         with open(settings.profile_path, encoding="utf-8") as f:
@@ -443,8 +456,8 @@ def apply_to_job(job_id: int, body: ApplyRequest, db: Session = Depends(get_db))
             to_email=body.to_email,
             subject=app.email_subject,
             body=app.email_body,
-            cv_path=Path(app.cv_path) if app.cv_path else None,
-            cover_letter_path=Path(app.cover_letter_path) if app.cover_letter_path else None,
+            cv_path=cv_path,
+            cover_letter_path=cover_letter_path,
         )
     except Exception as exc:
         raise HTTPException(500, f"Email failed: {exc}")
